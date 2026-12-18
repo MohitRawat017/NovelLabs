@@ -22,7 +22,8 @@ selectolax>=0.3.21
 numpy>=2.0.0
 soundfile>=0.13.1
 kokoro
-torch>=2.5.0
+# Pin <2.16.0: torch 2.16.0 removed torch.jit.script used by curated-transformers (loaded via spacy/misaki)
+torch>=2.5.0,<2.16.0
 
 # =====================
 # Optional Dependencies
