@@ -26,7 +26,7 @@ Kokoro runs directly inside the FastAPI backend with no external TTS server or A
 ### Prerequisites
 
 - **Python 3.11 or 3.12** (`kokoro` / `spacy` / `misaki` dependencies are not supported on Python 3.13+)
-- **Node.js 18+** (tested with Node 22)
+- **Node.js 20.19+ on the 20.x line, or 22.12+** (required by the locked Vite version)
 - **NVIDIA GPU with CUDA** recommended (`TTS_DEVICE=auto` falls back to CPU when CUDA is unavailable)
 
 ### 1. Configure and start the backend (`http://localhost:8001`)
@@ -35,11 +35,12 @@ Kokoro runs directly inside the FastAPI backend with no external TTS server or A
 git clone https://github.com/MohitRawat017/NovelLabs.git
 cd NovelLabs
 
-# Create and activate a Python 3.11 or 3.12 virtual environment
 python -m venv .venv
-# Windows (PowerShell): .\.venv\Scripts\Activate.ps1
-# macOS/Linux:          source .venv/bin/activate
+```
 
+Activate the virtual environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS or Linux. Then install the dependencies.
+
+```bash
 pip install -r requirements.txt
 ```
 
@@ -63,7 +64,7 @@ Verify the backend and Kokoro TTS are ready:
 
 ### 2. Start the frontend (`http://localhost:5173`)
 
-In a second terminal:
+Open a second terminal and navigate to the `NovelLabs` repository root before running these commands.
 
 ```bash
 cd web
@@ -163,7 +164,11 @@ cd ..
 git clone https://github.com/andimarafioti/faster-qwen3-tts.git
 cd faster-qwen3-tts
 python -m venv .venv
-# Activate venv, install CUDA PyTorch if needed, then:
+```
+
+Activate the virtual environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS or Linux. Install CUDA PyTorch if needed, then install the demo dependencies.
+
+```bash
 pip install ".[demo]"
 ```
 
