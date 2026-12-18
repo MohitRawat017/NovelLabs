@@ -1,176 +1,194 @@
 # NovelLabs
 
-> **Turn any web novel into an immersive audiobook experience.**
+> **Turn web novels and local text chapters into audiobooks with synchronized karaoke highlighting.**
 
-A local-first reading and audiobook pipeline with intelligent text segmentation and GPU-accelerated TTS.
+A local-first web novel reader and audiobook studio built with FastAPI, SQLite, Kokoro TTS, and React. Chapter text stays on local disk (`data/output/`), metadata and chunk timings live in SQLite (`data/app.db`), and generated `.wav` narration streams from `audio/` to a floating browser player with chunk-by-chunk synchronized highlighting.
 
-## Why this is interesting
-NovelLabs bridges the gap between raw web scraped text and a premium audible experience. It intelligently segments chapters, generates perfectly timed JSON data alongside local WAV files, and syncs them in a karaoke-style web player. No cloud subscriptions, no API limits — just your library, processed by state-of-the-art open models right on your machine.
-
-## Key Features
-- **Karaoke-Style Reading**: Real-time text highlighting and intelligent handoff scrolling that seamlessly follows the audio playback chunk by chunk.
-- **High-Quality Local Neural TTS**: Out-of-the-box support for Kokoro (in-process) and Qwen3 TTS (via local server), including voice-cloning capabilities.
-- **Dual-Theme Design**: Features a beautiful, glassmorphism UI that fully supports and dynamically switches between rich light and dark themed reading experiences. Built-in interactive floating audio players hand off seamlessly as you read.
-- **Personal Library Management**: Track reading progress, manage downloads, and customize your experience with local SQLite storage.
+![NovelLabs chapter reader with synchronized audio playback](demos/dark_chapterview+%20audio%20playback.png)
+*Chapter reader in dark mode with synchronized text highlighting and the floating audio player.*
 
 ---
 
-## Screenshots
+## Key Capabilities
 
-![NovelLabs Dark Mode Home](demos/dark_homepage.png)
-*The default dark fantasy reading dashboard.*
-
-### Same app, two complete moods
-
-![Dark Mode](demos/dark_homepage.png) ![Light Mode](demos/light_homepage.png)
-
-### Library Overview
-
-![Personal Library](demos/light_library.png)
-
-### Chapter Reader & Audio Handoff
-
-![Reader Window synced with Audio highlighting](demos/dark_chapterview+%20audio%20playback.png)
-
-### Novel Detail & Voice Workflow
-
-![Novel specific processing options](demos/light_novelscrapper.png)
-
-### Generation Tracking
-
-![TTS Chunk Progress](demos/light_download_job%20viewer.png)
+- **Local-First Reading & Storage:** Imports folders of `.txt` chapters directly from the UI ([`Library.jsx`](web/src/pages/Library.jsx) → `POST /api/novels/import-folder`) into `data/output/` and tracks reading progress in local SQLite without duplicating full chapter text in database rows.
+- **Synchronized Karaoke Playback:** Backend chunking ([`split_text_into_chunks`](src/api/routes/audio.py)) writes per-chunk start/end timestamps alongside each `.wav` file so [`ChapterReader.jsx`](web/src/pages/ChapterReader.jsx) highlights and auto-scrolls the spoken paragraph in real time.
+- **Built-In Kokoro Neural TTS (Default):** Runs in-process with 28 English voices (`af_heart` default), automatic CUDA/CPU selection, pause/resume/cancel job controls, and per-chunk progress tracking.
+- **Optional Zero-Shot Voice Cloning (Qwen3):** Connects to an optional local [`faster-qwen3-tts`](https://github.com/andimarafioti/faster-qwen3-tts) sidecar on port `8000` for per-novel `.wav` reference voice profiles (CUDA GPU required).
+- **Light & Dark Glassmorphism UI:** React + Vite + Tailwind reader with customizable typography, theme switching, and a batch generation queue in [`NovelDetail.jsx`](web/src/pages/NovelDetail.jsx).
 
 ---
 
-## Local Imports
+## Quickstart (Kokoro TTS — Simplest Local Setup)
 
-You can import your own local novels, short stories, or books and seamlessly convert them into high-quality audiobooks. Your imported content and reading progress are saved both locally on your file system and securely tracked in the database for a fully private, offline experience.
-
----
-
-## Audio Demos
-
-### Kokoro Voice Demos
-Kokoro features incredibly natural narration with **more than 10 built-in voices** to choose from out-of-the-box. 
-
-Two voice demos are provided:
-
-- **af_heart** (American Female)
-  <br>
-  <audio controls src="demos/audio_readme/kokoro/Chapter_0028.wav"></audio>
-- **george** (British Male)
-  <br>
-  <audio controls src="demos/audio_readme/kokoro/Chapter_1497.wav"></audio>
-
-Feel free to try the other voices as well!
-
-### Qwen3 Voice Cloning Demos
-The advanced Qwen3 integration allows for powerful zero-shot voice cloning. Provide a short reference audio of any voice (minimum 5 seconds), and NovelLabs will generate the entire audiobook in that exact voice!
-
-**Demo 1**
-- Reference Audio:
-  <br>
-  <audio controls src="demos/audio_readme/qwen3-tts/audio1/qwen3_reference.wav"></audio>
-- Generated Audiobook:
-  <br>
-  <audio controls src="demos/audio_readme/qwen3-tts/audio1/Chapter_0023.wav"></audio>
-
-**Demo 2**
-- Reference Audio:
-  <br>
-  <audio controls src="demos/audio_readme/qwen3-tts/audio2/reference2.wav"></audio>
-- Generated Audiobook:
-  <br>
-  <audio controls src="demos/audio_readme/qwen3-tts/audio2/Chapter_0079.wav"></audio>
-
-NOTE: the refernce audio has to be in .wav format.
----
-
-## Quick Start (Kokoro TTS)
-
-The fastest way to get started using the built-in Kokoro TTS engine. 
+Kokoro runs directly inside the FastAPI backend with no external TTS server or API keys required. First synthesis downloads [`hexgrad/Kokoro-82M`](https://huggingface.co/hexgrad/Kokoro-82M) from Hugging Face into your local cache.
 
 ### Prerequisites
-- Python **3.11 or 3.12** (Kokoro relies on specific dependency versions not fully supported on 3.13+)
-- Node.js 18+
-- NVIDIA GPU with CUDA (strongly recommended)
 
-### 1. Start the Backend
+- **Python 3.11 or 3.12** (`kokoro` / `spacy` / `misaki` dependencies are not supported on Python 3.13+)
+- **Node.js 18+** (tested with Node 22)
+- **NVIDIA GPU with CUDA** recommended (`TTS_DEVICE=auto` falls back to CPU when CUDA is unavailable)
+
+### 1. Configure and start the backend (`http://localhost:8001`)
+
 ```bash
-# 1. Create and activate a virtual environment
+git clone https://github.com/MohitRawat017/NovelLabs.git
+cd NovelLabs
+
+# Create and activate a Python 3.11 or 3.12 virtual environment
 python -m venv .venv
-# Windows: .venv\Scripts\activate | macOS/Linux: source .venv/bin/activate
+# Windows (PowerShell): .\.venv\Scripts\Activate.ps1
+# macOS/Linux:          source .venv/bin/activate
 
-# 2. Install dependencies
 pip install -r requirements.txt
+```
 
-# 3. Start the server (runs on port 8001)
+Copy [`.env.example`](.env.example) to `.env` in the repository root for local-first SQLite + Kokoro defaults (`SCRAPER_ENABLED=false`, `TTS_PROVIDER=kokoro`, `TTS_VOICE=af_heart`):
+
+```bash
+cp .env.example .env
+# Windows (PowerShell): Copy-Item .env.example .env
+```
+
+Start the FastAPI server on port `8001`:
+
+```bash
 python -m uvicorn src.api.main:app --reload --port 8001
 ```
 
-Backend logs are written to both terminal and rotating files:
-- `logs/backend/app.log` (general backend flow)
-- `logs/backend/audio_progress.log` (audio lifecycle and chunk progress)
-- `logs/backend/errors.log` (warnings, errors, and exceptions)
+Verify the backend and Kokoro TTS are ready:
+- API health: `http://localhost:8001/api/health` → `{"status": "healthy"}`
+- TTS health: `http://localhost:8001/api/audio/health` → `"tts_available": true, "provider": "kokoro"`
+- Rotating backend logs are written to `logs/backend/app.log`, `logs/backend/audio_progress.log`, and `logs/backend/errors.log`.
 
-### 2. Start the Frontend
+### 2. Start the frontend (`http://localhost:5173`)
+
+In a second terminal:
+
 ```bash
-# In a new terminal
 cd web
-npm install
+npm ci
 npm run dev
 ```
-Open **http://localhost:5173** in your browser.
+
+Open **http://localhost:5173** in your browser. Both [`web/src/services/api.js`](web/src/services/api.js) and [`web/.env.example`](web/.env.example) default to `http://localhost:8001/api`, so `web/.env.local` is optional for local development.
 
 ---
 
-## Deep Dive: TTS Setup
+## Reproducible First Demo (Import → Generate → Playback)
 
-NovelLabs supports two distinct TTS flows. Kokoro is the simplest and runs directly inside the backend process. Qwen requires a sibling repository sidecar.
+With `SCRAPER_ENABLED=false` in `.env`, you can verify the complete reading-to-audio pipeline locally by importing a short public-domain chapter:
 
-### 1. Kokoro Setup (Default)
-By default, the backend loads Kokoro. Ensure your `.env` contains:
-```env
-TTS_PROVIDER=kokoro
-TTS_DEVICE=auto
-TTS_VOICE=af_heart
-```
-**To verify the active provider**: Look at startup logs for `Loaded Kokoro provider on ...` in terminal or `logs/backend/app.log`.
+### 1. Create a short public-domain sample chapter
 
-> **Common Kokoro Pitfall**: If you encounter errors related to `misbah/soundfile` or unsupported dependencies, you are likely running Python 3.14 or a newer incompatible version. Recreate your `.venv` explicitly with Python 3.11 or 3.12.
-
-### 2. Qwen Setup (Advanced)
-Qwen runs as a separate local server. You must clone the `faster-qwen3-tts` repository as a **sibling** directory to this project, not inside it!
-
-1. **Clone the sibling repo and setup its environment**:
 ```bash
-# Go to the parent directory of NovelLabs
+mkdir -p sample-novel
+cat > sample-novel/Chapter_0001.txt <<'EOF'
+Chapter 1: Down the Rabbit-Hole
+============================================================
+
+Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do.
+
+Once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it.
+EOF
+```
+*(Excerpt from Lewis Carroll, *Alice's Adventures in Wonderland*, 1865 — public domain.)*
+
+### 2. Import and open in the reader
+
+1. Open **http://localhost:5173/library** and click **Import**.
+2. Select the `sample-novel` folder. The UI uploads `.txt` files to `POST /api/novels/import-folder`, stores `data/output/sample-novel/Chapter_0001.txt`, and indexes it in `data/app.db`.
+3. Confirm the success banner shows `Imported 1 chapters from local folder`, then open the novel card and click **Start Reading**.
+
+*(CLI equivalent for API verification:)*
+
+```bash
+curl -sS -X POST http://localhost:8001/api/novels/import-folder \
+  -F "folder_name=sample-novel" \
+  -F "title=Sample Novel" \
+  -F "files=@sample-novel/Chapter_0001.txt;filename=Chapter_0001.txt"
+```
+
+### 3. Generate audio and verify synchronized playback
+
+1. In the chapter reader (`/novel/sample-novel/chapter/1`), click the **Headphones** icon to open the floating audio player, then start generation (`POST /api/audio/generate/sample-novel/1`).
+2. A successful run produces:
+   - `audio/sample-novel/Chapter_0001.wav`
+   - `audio/sample-novel/Chapter_0001_timing.json`
+   - `GET /api/audio/status/sample-novel/1` returning `"status": "completed"` and `"timing_exists": true`
+   - `GET /api/audio/timings/sample-novel/1` returning chunk start/end timestamps
+3. Press **Play** in the floating player. Each paragraph highlights in sequence (`.chunk-active`) and scrolls smoothly as audio plays.
+
+---
+
+## How It Works
+
+### Component Map
+
+| Layer | Code Paths | Responsibility |
+| --- | --- | --- |
+| **API & Lifecycle** | [`src/api/main.py`](src/api/main.py), [`src/api/config.py`](src/api/config.py), [`src/api/database.py`](src/api/database.py) | Loads `.env`, mounts `/audio` and `/covers`, initializes SQLite tables, resets interrupted jobs on startup, and syncs `data/output/`. |
+| **Import & Reader Data** | [`src/api/routes/novels.py`](src/api/routes/novels.py), [`src/api/routes/chapters.py`](src/api/routes/chapters.py) | Handles folder import (`POST /api/novels/import-folder`), library queries, and reading chapter text from `content_path`. |
+| **TTS & Chunk Timing** | [`src/api/routes/audio.py`](src/api/routes/audio.py), [`src/api/services/tts_provider.py`](src/api/services/tts_provider.py) | Splits chapters into chunks (`max_length=500`), runs Kokoro/Qwen3/ElevenLabs synthesis with 0.3s inter-chunk silence, writes `.wav` + `_timing.json`, and serves `/api/audio/stream` and `/api/audio/timings`. |
+| **Frontend Reader & Player** | [`web/src/pages/Library.jsx`](web/src/pages/Library.jsx), [`web/src/pages/NovelDetail.jsx`](web/src/pages/NovelDetail.jsx), [`web/src/pages/ChapterReader.jsx`](web/src/pages/ChapterReader.jsx), [`web/src/components/ui/AudioPlayer.jsx`](web/src/components/ui/AudioPlayer.jsx) | Folder import UI, batch audio queue, chapter text view with synchronized `.chunk-active` highlighting, and polling audio controls. |
+| **Optional Scraper & Cloud** | [`src/api/routes/scraper.py`](src/api/routes/scraper.py), [`src/api/adapters/scraper_adapter.py`](src/api/adapters/scraper_adapter.py), [`src/api/r2_client.py`](src/api/r2_client.py) | Optional web novel adapter (`SCRAPER_ENABLED=false` by default in `.env.example`) and optional PostgreSQL + Cloudflare R2 storage. |
+
+### Known Issue: Unpopulated Scraper Submodule (`src/SCRAPER`)
+
+On a fresh clone, `src/SCRAPER` is tracked as an unpopulated gitlink (`160000`) without a `.gitmodules` file, so the `src/SCRAPER/` directory is empty (`src.SCRAPER.scraper` and `src/SCRAPER/requirements.txt` are missing). Local `.txt` folder imports and Kokoro/Qwen3 audiobook generation do not depend on it while `SCRAPER_ENABLED=false`; if scraping is enabled, `POST /api/scraper/*` returns HTTP `503` until `src/SCRAPER` is populated separately.
+
+### Local File & Audio Handling
+
+- **Chapter text:** Local imports write normalized `Chapter_NNNN.txt` files under `NOVEL_OUTPUT_DIR` (`data/output/` by default). SQLite stores `data_path` / `content_path` rather than copying chapter bodies into database rows.
+- **Generated audio & timings:** Each chapter writes `Chapter_NNNN.wav` and `Chapter_NNNN_timing.json` under `AUDIO_DIR/<novel_slug>/` (`audio/<novel_slug>/`), served statically at `/audio/...` and via `/api/audio/stream/{slug}/{chapter}`, with timing rows persisted in SQLite `audio_timings`.
+- **Voice profiles:** Qwen3 reference `.wav` uploads are saved locally under `TTS_VOICE_PROFILE_DIR` (`data/tts_profiles/`).
+
+---
+
+## Optional: Qwen3 Zero-Shot Voice Cloning
+
+Qwen3 runs out-of-process via the sibling [`faster-qwen3-tts`](https://github.com/andimarafioti/faster-qwen3-tts) repository so the main NovelLabs environment stays lightweight.
+
+### Runtime & Hardware Requirements
+
+- **NVIDIA GPU with CUDA required** (PyTorch CUDA build; CPU-only PyTorch fails on CUDA graphs; ~8 GB VRAM class hardware recommended — `web/.env.example` notes ~15 min/chapter on 8 GB VRAM depending on chapter length, or ~1–3+ min on faster GPUs).
+- Separate Python environment in a **sibling directory** (`../faster-qwen3-tts`), **not** inside `NovelLabs/`.
+
+### Setup Steps
+
+1. Clone and install `faster-qwen3-tts` next to `NovelLabs/`:
+
+```bash
+cd ..
 git clone https://github.com/andimarafioti/faster-qwen3-tts.git
 cd faster-qwen3-tts
 python -m venv .venv
-# Activate the venv and install
+# Activate venv, install CUDA PyTorch if needed, then:
 pip install ".[demo]"
 ```
 
-2. **Start the Qwen Service on port 8000**:
-There are two distinct runmodes for Qwen depending on your goal.
+2. Start the Qwen3 server on port `8000`:
 
-*Standard Synthesis (OpenAI Mode)*:
-```bash
-python -m faster_qwen3_tts.examples.openai_server --model Qwen/Qwen3-TTS-12Hz-0.6B-Base --language English --port 8000
-```
-*Voice Cloning (Demo Mode)* - **Required** for the uploaded reference voice flow:
+- **Voice cloning (`demo` mode — required for uploaded reference `.wav` profiles):**
+
 ```bash
 python demo/server.py --model Qwen/Qwen3-TTS-12Hz-0.6B-Base --port 8000
 ```
 
-> **Recommended Model**: Strongly recommend sticking to `Qwen/Qwen3-TTS-12Hz-0.6B-Base`. **DO NOT** use `CustomVoice` configurations if you want to use the uploaded reference-voice cloning flow within NovelLabs.
+- **Standard synthesis (`openai` mode — no custom voice cloning):**
 
-3. **Configure the NovelLabs `.env`**:
+```bash
+python -m faster_qwen3_tts.examples.openai_server --model Qwen/Qwen3-TTS-12Hz-0.6B-Base --language English --port 8000
+```
+
+> Use a `Base` model (`Qwen/Qwen3-TTS-12Hz-0.6B-Base`), not a `CustomVoice` model, for reference-audio cloning in NovelLabs.
+
+3. Update the root `NovelLabs/.env` and restart `uvicorn`:
+
 ```env
 TTS_PROVIDER=qwen3
-QWEN_TTS_BASE_URL=http://localhost:8000
-QWEN_TTS_API_STYLE=demo  # or 'openai' depending on how you started it
+QWEN_TTS_BASE_URL=http://127.0.0.1:8000
+QWEN_TTS_API_STYLE=demo   # or 'openai'
 QWEN_TTS_MODEL=Qwen/Qwen3-TTS-12Hz-0.6B-Base
 ```
 
@@ -178,58 +196,68 @@ QWEN_TTS_MODEL=Qwen/Qwen3-TTS-12Hz-0.6B-Base
 
 ## Troubleshooting & Pitfalls
 
-If you hit a wall, check these specific issues we've verified during development:
-
-- **Changed `.env` but provider did not switch**
-  The active TTS provider is loaded dynamically on backend startup. You must restart the `uvicorn` process for changes to take effect.
-- **Qwen service refused connection**
-  Ensure the Qwen server is actually running, bound to port `8000`, and that you launched it from inside the `faster-qwen3-tts` repo, not the NovelLabs root.
-- **Ran `demo/server.py` from this repo**
-  The `demo/server.py` script is explicitly part of the `faster-qwen3-tts` repository. Starting it from inside NovelLabs will fail.
-- **CUDA graphs require CUDA device**
-  You have the CPU-only version of PyTorch installed. **Fix**: Wipe the environment in your `faster-qwen3-tts` folder and reinstall PyTorch with the specific `--index-url` for your CUDA version before installing the repo requirements.
-- **Safetensor invalid JSON / corrupted model download**
-  This happens when the Hugging Face cache gets interrupted. **Fix**: Delete the cached Qwen model from your `~/.cache/huggingface/hub` folder and restart the server to force a clean redownload.
-- **SoX warning on Windows**
-  You may see a `sox` missing warning in your terminal on Windows. You can safely ignore this; it is not the primary blocker for audio generation.
-- **Wrong Qwen model for voice cloning**
-  The `CustomVoice` models do not support the zero-shot uploaded reference voice flow. You must use a `Base` model (like `Qwen/Qwen3-TTS-12Hz-0.6B-Base`).
-- **Qwen takes a long time or seems stuck**
-  Chapters are chunked for processing. Long chapters can take many per-chunk requests. Ensure the frontend progress bar is incrementing—it is normal for an entire chapter to take 1-3 minutes depending on your GPU.
-- **Frontend still shows old behavior**
-  If you swapped from Kokoro to Qwen or changed the `API_STYLE`, always hard refresh the frontend (`Ctrl/Cmd + Shift + R`) and confirm the backend was restarted.
+- **PyTorch `2.16+` / `torch.jit.script` & spaCy model errors:** [`requirements.txt`](requirements.txt) pins `torch>=2.5.0,<2.16.0` because PyTorch `2.16.0` removed `torch.jit.script` (needed by `curated-transformers`, loaded by `spacy` via `misaki`/`kokoro`). Keep your Python virtual environment activated so `misaki` can download `en_core_web_sm` on first synthesis (or install the `en_core_web_sm` wheel directly).
+- **Kokoro install errors (`misaki`, `spacy`, `soundfile`):** Usually caused by running Python 3.13 or 3.14. Recreate `.venv` with **Python 3.11 or 3.12**.
+- **Changed `.env` without effect:** TTS providers are loaded and cached (`@lru_cache`) in the backend. Restart `uvicorn` (or call `POST /api/audio/reset-provider`) and hard-refresh the browser (`Ctrl/Cmd + Shift + R`).
+- **Qwen3 connection refused or `demo/server.py` not found:** Ensure port `8000` is running from the sibling `faster-qwen3-tts` directory, not inside `NovelLabs/`.
+- **CUDA graphs require CUDA device:** Reinstall PyTorch in `faster-qwen3-tts` with the matching CUDA wheel (`--index-url`) instead of CPU-only PyTorch.
+- **Corrupted Hugging Face download (`Safetensor` invalid JSON):** Remove the partial model folder under `~/.cache/huggingface/hub` and restart the server.
+- **SoX warning on Windows:** Safe to ignore unless audio loading fails.
 
 ---
 
-## Architecture
+## UI Gallery & Voice Samples
 
-NovelLabs is designed for local ownership.
+### Light & Dark Themes
 
-- **Local SQLite**: All progress, libraries, and settings are handled via `sqlite` in the `data/` folder.
-- **Local Audio Output**: Everything caches to `/audio/` and serves directly to the React frontend.
-- **Local Qwen Sidecar**: Keeps the main app lightweight by offloading heavy ML inference to a dedicated sibling API.
+![Dark Mode Home](demos/dark_homepage.png)
+![Light Mode Home](demos/light_homepage.png)
 
-```text
-NovelLabs/
-├── audio/              Generated WAV files and timing JSON
-├── data/               SQLite database and output text files
-├── docs/screenshots/   Project demonstration images
-├── src/api/            FastAPI backend, TTS routing, segmenter
-└── web/                React frontend (Vite)
+### Library, Novel Workflow & Job Queue
+
+![Personal Library](demos/light_library.png)
+![Novel Detail and Voice Workflow](demos/light_novelscrapper.png)
+![Generation Job Viewer](demos/light_download_job%20viewer.png)
+
+### Kokoro Voice Samples
+
+- **`af_heart`** (American English Female):<br>
+  <audio controls src="demos/audio_readme/kokoro/Chapter_0028.wav"></audio>
+- **`bm_george`** (British English Male):<br>
+  <audio controls src="demos/audio_readme/kokoro/Chapter_1497.wav"></audio>
+
+### Qwen3 Voice Cloning Samples (`.wav` reference input → generated output)
+
+**Demo 1**
+- Reference audio:<br>
+  <audio controls src="demos/audio_readme/qwen3-tts/audio1/qwen3_reference.wav"></audio>
+- Generated narration:<br>
+  <audio controls src="demos/audio_readme/qwen3-tts/audio1/Chapter_0023.wav"></audio>
+
+**Demo 2**
+- Reference audio:<br>
+  <audio controls src="demos/audio_readme/qwen3-tts/audio2/reference2.wav"></audio>
+- Generated narration:<br>
+  <audio controls src="demos/audio_readme/qwen3-tts/audio2/Chapter_0079.wav"></audio>
+
+---
+
+## Tests
+
+Run the offline backend test suites (`unittest` / `pytest`):
+
+```bash
+python -m unittest tests/test_backend_imports.py tests/test_local_sqlite.py tests/test_local_audio_pipeline.py tests/test_route_regressions.py tests/test_qwen_service_integration.py tests/test_elevenlabs_integration.py
 ```
 
----
+Build the frontend bundle:
 
-*Open Source & Credits* 
-Built and open-sourced for local reading enthusiasts. If you find this useful, consider contributing or tracking development on [GitHub](https://github.com/MohitRawat017/NovelLabs).
+```bash
+cd web && npm run build
+```
 
-<!--
-CONTRIBUTOR NOTE: What gets engagement?
-When updating screenshots for a launch or PR, prioritize:
-1. Dark mode home page (most dramatic/eye-catching).
-2. Light vs. dark comparison strictly adjacent to prove the theme work.
-3. Chapter reader showing the synced karaoke highlight along with the glassmorphism audio player.
-4. Qwen voice profile / per-novel tracking to highlight local AI capability.
-5. The library overview with populated, real data (not placeholder cards).
-- Full-page screenshots typically perform better than tightly cropped fragments. 
--->
+*(Note: [`SETUP.md`](SETUP.md) documents an earlier standalone CLI/scraper workflow and is superseded by the web-app quickstart above.)*
+
+## License
+
+Licensed under the MIT License — see [`LICENSE`](LICENSE).

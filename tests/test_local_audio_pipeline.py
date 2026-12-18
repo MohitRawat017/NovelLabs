@@ -86,6 +86,7 @@ class TestLocalAudioPipeline(unittest.TestCase):
                         "Hello world.\n\nAnother sentence.",
                         "af_heart",
                         "test-novel_1",
+                        "kokoro",
                     )
 
                 wav_path = audio_dir / "test-novel" / "Chapter_0001.wav"
